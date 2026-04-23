@@ -654,24 +654,60 @@ function AuthScreen({onAuth}){
     onAuth(data.user);
   };
 
-  const handleSignup=async()=>{
-    if(!email||!pass||!name){showMsg("Completa todos los campos","warn");return;}
-    if(pass.length<6){showMsg("La contraseña debe tener al menos 6 caracteres","warn");return;}
+  const handleSignup = async () => {
+    if (!email || !pass || !name) {
+      showMsg("Completa todos los campos", "warn");
+      return;
+    }
+
+    if (pass.length < 6) {
+      showMsg("La contraseña debe tener al menos 6 caracteres", "warn");
+      return;
+    }
+
     setLoading(true);
-    const {data,error}=await supabase.auth.signUp({email,password:pass,options:{data:{full_name:name}}});
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password: pass,
+      options: {
+        data: { full_name: name },
+        emailRedirectTo: "https://fieldreport-safeland.netlify.app/#type=signup-confirmation",
+      },
+    });
     setLoading(false);
-    if(error){showMsg(error.message,"error");return;}
-    if(data.user&&!data.session){showMsg("✅ Revisa tu correo para confirmar la cuenta","success");setMode("login");}
-    else if(data.user){onAuth(data.user);}
+
+    if (error) {
+      showMsg(error.message, "error");
+      return;
+    }
+
+    if (data.user && !data.session) {
+      showMsg("✅ Revisa tu correo para confirmar la cuenta", "success");
+      setMode("login");
+    } else if (data.user) {
+      onAuth(data.user);
+    }
   };
 
-  const handleReset=async()=>{
-    if(!email){showMsg("Ingresa tu correo","warn");return;}
+  const handleReset = async () => {
+    if (!email?.trim()) {
+      showMsg("Ingresa tu correo", "warn");
+      return;
+    }
+
     setLoading(true);
-    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: "https://fieldreport-safeland.netlify.app/#type=recovery",
+    });
     setLoading(false);
-    if(error){showMsg(error.message,"error");return;}
-    showMsg("✅ Revisa tu correo para restablecer la contraseña","success");setMode("login");
+
+    if (error) {
+      showMsg(error.message, "error");
+      return;
+    }
+
+    showMsg("✅ Revisa tu correo para restablecer la contraseña", "success");
+    setMode("login");
   };
 
   return(
@@ -749,7 +785,7 @@ function SyncBar({isOnline,syncing,pendingSync}){
 // ═══════════════════════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════════
-function DashScreen({user,reports,loading,goNew,goDetail}){
+function DashScreen({user,reports,loading,goNew,goDetail,onDelete}){
   const recent=[...reports].slice(0,8);
   const sent=reports.filter(r=>r.status==="sent").length;
   const inProg=reports.filter(r=>isEditable(r.status)).length;
@@ -780,7 +816,16 @@ function DashScreen({user,reports,loading,goNew,goDetail}){
           <button onClick={goNew} className="btn-primary">{Ico.plus} Crear informe</button>
         </div>
       ):(
-        <div className="reports-grid">{recent.map(r=><ReportCard key={r.id} r={r} onClick={()=>goDetail(r)}/>)}</div>
+        <div className="reports-grid">
+          {recent.map(r => (
+            <ReportCard
+              key={r.id}
+              r={r}
+              onClick={() => goDetail(r)}
+              onDel={r.status === "pending" ? onDelete : undefined}
+            />
+          ))}
+        </div>
       )}
     </div>
   );
@@ -958,6 +1003,8 @@ function ReportCard({r,onClick,onDel}){
         <div style={{marginTop:8,fontSize:10,color:C.brand,fontWeight:700}}>
           ↩ continuar editando
         </div>
+
+        
       )}
     </div>
   );
@@ -1215,7 +1262,7 @@ function EditorScreen({draft,setDraft,clients,loadingClients,onBack,onSave,onPre
             </div>
 
             <div style={{fontSize:11,color:C.t2,fontStyle:"italic",marginBottom:12,padding:"10px 12px",background:C.bg,borderRadius:8,lineHeight:1.5,border:`1px solid ${C.b}`}}>
-              "{aiTarget.text?.slice(0,150)||"(vacío)"}{aiTarget.text?.length>150?"…":""}"
+              "{aiTarget.text?.slice(0,150)||"(Proxima actualización)"}{aiTarget.text?.length>150?"…":""}"
             </div>
 
             {aiLoading&&(
@@ -1449,7 +1496,7 @@ function PBlock({para,onUpdate,onDelete,onAI,onCamera,onGallery,onDelImg}){
 // ═══════════════════════════════════════════════════════════════════
 // PREVIEW + PDF + EMAIL
 // ═══════════════════════════════════════════════════════════════════
-function PreviewScreen({report,onBack,onMarkSent,onEditAgain,userId}){
+function PreviewScreen({report,onBack,onMarkSent,onMarkPdfReady,onEditAgain,userId}){
   const [email,setEmail]=useState("");
   const [cc,setCc]=useState("");
   const [exporting,setExporting]=useState(false);
@@ -1739,24 +1786,29 @@ function PreviewScreen({report,onBack,onMarkSent,onEditAgain,userId}){
     return doc;
   };
 
-  const exportPDF=async()=>{
+  const exportPDF = async () => {
     setExporting(true);
-    try{
-      const doc=await buildPDF();
-      const blob=doc.output("blob");
+    try {
+      const doc = await buildPDF();
+      const blob = doc.output("blob");
 
-      if(pdfUrl) URL.revokeObjectURL(pdfUrl);
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
 
-      const url=URL.createObjectURL(blob);
+      const url = URL.createObjectURL(blob);
       setPdfBlob(blob);
       setPdfUrl(url);
 
       doc.save(buildFileName());
 
-      if(userId) uploadPDF(userId,report.id,blob).catch(()=>{});
-      showT("✅ PDF descargado","success");
-    }catch(e){
-      showT("❌ Error al generar PDF: "+e.message,"error");
+      if (userId) uploadPDF(userId, report.id, blob).catch(() => {});
+
+      if (report.status !== "sent") {
+        await onMarkPdfReady(report.id);
+      }
+
+      showT("✅ PDF descargado", "success");
+    } catch (e) {
+      showT("❌ Error al generar PDF: " + e.message, "error");
     }
     setExporting(false);
   };
@@ -2184,7 +2236,16 @@ function HistScreen({reports,loading,onDetail,onDelete,onRefresh}){
       ):filtered.length===0?(
         <div style={{background:"white",borderRadius:12,border:`1.5px dashed ${C.b2}`,padding:"40px 24px",textAlign:"center",color:C.t3,fontSize:13}}>Sin informes que coincidan</div>
       ):(
-        <div className="reports-grid">{filtered.map(r=><ReportCard key={r.id} r={r} onClick={()=>onDetail(r)} onDel={onDelete}/>)}</div>
+        <div className="reports-grid">
+          {filtered.map(r => (
+            <ReportCard
+              key={r.id}
+              r={r}
+              onClick={() => onDetail(r)}
+              onDel={r.status === "pending" ? onDelete : undefined}
+            />
+          ))}
+        </div>
       )}
     </div>
   );
@@ -2521,6 +2582,11 @@ export default function App(){
   const [authUser,setAuthUser]=useState(null);
   const [authLoading,setAuthLoading]=useState(true);
   const [screen,setScreen]=useState("dash");
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [toast,setToast] = useState({ text:"", type:"info" });
   const [nav,setNav]=useState("dash");
   const [draft,setDraft]=useState(emptyDraft);
   const [selected,setSelected]=useState(null);
@@ -2548,6 +2614,23 @@ export default function App(){
   deleteClient: removeClient,
 } = useClients(authUser);
 
+const markPdfReady = async (reportId) => {
+  const target = reports.find(r => r.id === reportId);
+  if (!target) return;
+
+  await saveReport({
+    ...target,
+    status: "pdf_ready"
+  });
+};
+
+const showToast = (text,type="info") => {
+  setToast({ text,type });
+  setTimeout(() => {
+    setToast({ text:"", type:"info" });
+  }, 4000);
+};
+
   // ── Auth state listener ─────────────────────────────────────────
   useEffect(()=>{
     supabase.auth.getSession().then(({data:{session}})=>{
@@ -2560,12 +2643,80 @@ export default function App(){
     return()=>subscription.unsubscribe();
   },[]);
 
+  useEffect(() => {
+  const hash = (window.location.hash || "").toLowerCase();
+  const search = (window.location.search || "").toLowerCase();
+  const full = `${hash}${search}`;
+
+  if (full.includes("type=recovery")) {
+    setShowResetModal(true);
+  }
+
+  const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") {
+      setShowResetModal(true);
+    }
+  });
+
+  return () => {
+    authListener?.subscription?.unsubscribe?.();
+  };
+}, []);
+
   const go=(s)=>{setScreen(s);if(["dash","hist","prof"].includes(s))setNav(s);};
 
   const handleSaveReport=async(d)=>{
     const saved=await saveReport(d);
     return saved||d;
   };
+
+  async function handleUpdatePassword() {
+    if (!newPassword || !confirmPassword) {
+      showToast("Completa ambos campos.","warn");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      showToast("La contraseña debe tener al menos 6 caracteres.","warn");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      showToast("Las contraseñas no coinciden.","warn");
+      return;
+    }
+
+    try {
+      setResetLoading(true);
+
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (error) {
+        showToast("No se pudo actualizar: " + error.message,"error");
+        return;
+      }
+
+      showToast("✅ Contraseña actualizada correctamente.","success");
+
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowResetModal(false);
+
+      window.history.replaceState({}, document.title, window.location.pathname);
+
+      await supabase.auth.signOut();
+      setAuthUser(null);
+      setScreen("dash");
+
+    } catch (err) {
+      showToast("Ocurrió un error al actualizar.","error");
+      console.error(err);
+    } finally {
+      setResetLoading(false);
+    }
+  }
 
   const openReport=(r)=>{if(isEditable(r.status)){setDraft(r);go("editor");}else{setSelected(r);go("detail");}};
   const openDetail=(r)=>{setSelected(r);go("detail");};
@@ -2646,7 +2797,7 @@ export default function App(){
             </nav>
           )}
           <main className="main-content">
-            {screen==="dash"   &&<DashScreen user={authUser} reports={reports} loading={loading} goNew={startNew} goDetail={openReport}/>}
+            {screen==="dash"   &&<DashScreen user={authUser} reports={reports} onDelete={deleteReport} loading={loading} goNew={startNew} goDetail={openReport}/>}
 			{screen==="editor" && (
 			  <EditorScreen
 				draft={draft}
@@ -2671,7 +2822,7 @@ export default function App(){
 				onDelete={removeClient}
 			  />
 			)}
-            {screen==="preview"&&previewRep&&<PreviewScreen report={previewRep} userId={authUser?.id} onBack={()=>go("editor")} onMarkSent={markSent} onEditAgain={()=>{if(isEditable(previewRep.status)){setDraft(previewRep);go("editor");}}}/>}
+            {screen==="preview"&&previewRep&&<PreviewScreen report={previewRep} userId={authUser?.id}  onMarkPdfReady={markPdfReady} onBack={()=>go("editor")} onMarkSent={markSent} onEditAgain={()=>{if(isEditable(previewRep.status)){setDraft(previewRep);go("editor");}}}/>}
             {screen==="hist"   &&<HistScreen reports={reports} loading={loading} onDetail={openDetail} onDelete={deleteReport} onRefresh={refresh}/>}
             {screen==="detail" &&selected&&<DetailScreen report={selected} onBack={()=>go(nav)} onPreview={r=>{setPreviewRep(r);go("preview");}} onEdit={editFromDetail}/>}
             {screen==="prof"   &&<ProfScreen user={authUser} reports={reports} onLogout={handleLogout} isOnline={isOnline} pendingSync={pendingSync}/>}
@@ -2690,6 +2841,161 @@ export default function App(){
           </nav>
         )}
       </div>
+
+      {showResetModal && (
+      <div
+        style={{
+          position: "fixed",
+          inset: 0,
+          background: "rgba(0,0,0,0.45)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          zIndex: 99999,
+          padding: 16,
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 420,
+            background: "#FFFFFF",
+            borderRadius: 16,
+            padding: 24,
+            boxShadow: "0 20px 60px rgba(0,0,0,0.22)",
+            border: "1px solid rgba(61,67,77,0.12)",
+          }}
+        >
+          <h3
+            style={{
+              margin: 0,
+              fontSize: 20,
+              fontWeight: 800,
+              color: "#3D434D",
+            }}
+          >
+            Restablecer contraseña
+          </h3>
+
+          <p
+            style={{
+              marginTop: 8,
+              marginBottom: 18,
+              fontSize: 13,
+              color: "#7A828E",
+              lineHeight: 1.5,
+            }}
+          >
+            Ingresa tu nueva contraseña para completar el proceso.
+          </p>
+
+          <div style={{ display: "grid", gap: 12 }}>
+            <input
+              type="password"
+              placeholder="Nueva contraseña"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "12px 14px",
+                borderRadius: 10,
+                border: "1.5px solid rgba(61,67,77,0.18)",
+                outline: "none",
+                fontSize: 14,
+              }}
+            />
+
+            <input
+              type="password"
+              placeholder="Confirmar contraseña"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "12px 14px",
+                borderRadius: 10,
+                border: "1.5px solid rgba(61,67,77,0.18)",
+                outline: "none",
+                fontSize: 14,
+              }}
+            />
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              justifyContent: "flex-end",
+              marginTop: 18,
+              flexWrap: "wrap",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setShowResetModal(false);
+                setNewPassword("");
+                setConfirmPassword("");
+                window.history.replaceState({}, document.title, window.location.pathname);
+              }}
+              style={{
+                background: "#FFFFFF",
+                border: "1.5px solid rgba(61,67,77,0.18)",
+                borderRadius: 10,
+                padding: "10px 16px",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="button"
+              onClick={handleUpdatePassword}
+              disabled={resetLoading}
+              style={{
+                background: "#B9C937",
+                color: "#3D434D",
+                border: "none",
+                borderRadius: 10,
+                padding: "10px 16px",
+                fontWeight: 800,
+                cursor: resetLoading ? "not-allowed" : "pointer",
+                opacity: resetLoading ? 0.7 : 1,
+              }}
+            >
+              {resetLoading ? "Guardando..." : "Guardar contraseña"}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {toast.text && (
+      <div
+        style={{
+          position:"fixed",
+          top:20,
+          right:20,
+          zIndex:999999,
+          padding:"12px 18px",
+          borderRadius:10,
+          fontSize:13,
+          fontWeight:600,
+          background:
+            toast.type==="error"
+              ? "rgba(239,68,68,.95)"
+              : toast.type==="success"
+              ? "rgba(76,175,80,.95)"
+              : "rgba(245,158,11,.95)",
+          color:"white",
+          boxShadow:"0 10px 30px rgba(0,0,0,.15)"
+        }}
+      >
+        {toast.text}
+      </div>
+    )}
     </>
   );
 }
