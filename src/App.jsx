@@ -1107,6 +1107,41 @@ function EditorScreen({draft,setDraft,clients,loadingClients,onBack,onSave,onPre
 	  setTimeout(() => galleryRef.current?.click(), 0);
 	};
 
+  const [showMaterialsModal, setShowMaterialsModal] = useState(false);
+  const [materialForm, setMaterialForm] = useState({
+    description: "",
+    quantity: "",
+  });
+
+  const addMaterialRow = () => {
+    if (!materialForm.description.trim() && !materialForm.quantity.trim()) {
+      showT("Ingresa al menos un dato del material", "warn");
+      return;
+    }
+
+    setDraft(d => ({
+      ...d,
+      materials: [
+        ...(d.materials || []),
+        {
+          id: uid(),
+          description: materialForm.description.trim(),
+          quantity: materialForm.quantity.trim()
+        }
+      ]
+    }));
+
+    setMaterialForm({ description: "", quantity: "" });
+  };
+
+  const removeMaterialRow = (id) => {
+    setDraft(d => ({
+      ...d,
+      materials: (d.materials || []).filter(m => m.id !== id)
+    }));
+  };
+
+
   return(
     <div className="main-scroll" style={{position:"relative"}}>
       <Toast msg={toast.msg} type={toast.type}/>
@@ -1185,33 +1220,109 @@ function EditorScreen({draft,setDraft,clients,loadingClients,onBack,onSave,onPre
         </div>
 
         <div style={{display:"flex",flexDirection:"column",gap:16}}>
-          {SECS.map(sec=>(
-            <div key={sec} className="content-card">
-              <div className="section-header">
-                <span className="section-header-title">{SICO[sec]} {sec}</span>
-                <button
-                  onClick={()=>addPara(sec)}
-                  style={{fontSize:11,color:C.brand,background:"rgba(185,201,55,0.15)",border:"none",cursor:"pointer",padding:"3px 10px",borderRadius:5,fontWeight:700}}
-                >
-                  + párrafo
-                </button>
-              </div>
+          {SECS.map(sec => (
+            <React.Fragment key={sec}>
+              {sec === "Observaciones" && (
+                <div className="content-card">
+                  <div className="section-header">
+                    <span className="section-header-title">🧱 Materiales</span>
+                    <button
+                      onClick={() => setShowMaterialsModal(true)}
+                      style={{
+                        fontSize:"11px",
+                        color:C.brand,
+                        background:"rgba(185,201,55,0.15)",
+                        border:"none",
+                        cursor:"pointer",
+                        padding:"3px 10px",
+                        borderRadius:5,
+                        fontWeight:700
+                      }}
+                    >
+                      + material
+                    </button>
+                  </div>
 
-              <div style={{padding:"10px 0"}}>
-                {draft.sections[sec].map(para=>(
-                  <PBlock
-                    key={para.id}
-                    para={para}
-                    onUpdate={p=>updPara(sec,p)}
-                    onDelete={()=>delPara(sec,para.id)}
-                    onAI={()=>openAI(sec,para.id,para.text)}
-                    onCamera={()=>triggerCamera(sec,para.id)}
-                    onGallery={()=>triggerGallery(sec,para.id)}
-                    onDelImg={iid=>delImg(sec,para.id,iid)}
-                  />
-                ))}
+                  <div style={{ padding:"12px 16px" }}>
+                    {!draft.materials || draft.materials.length === 0 ? (
+                      <div style={{ fontSize:12, color:C.t2 }}>
+                        No se han agregado materiales. Esta sección es opcional.
+                      </div>
+                    ) : (
+                      <div style={{ overflowX:"auto" }}>
+                        <table style={{ width:"100%", borderCollapse:"collapse", fontSize:12 }}>
+                          <thead>
+                            <tr style={{ textAlign:"left", borderBottom:`1px solid ${C.b2}` }}>
+                              <th style={{ padding:"10px 8px", width:"22%" }}>Cantidad Usada</th>
+                              <th style={{ padding:"10px 8px" }}>Descripción del Material</th>
+                              <th style={{ padding:"10px 8px", width:50 }}></th>
+                            </tr>
+                          </thead>
+                            <tbody>
+                              {draft.materials.map((m) => (
+                                <tr key={m.id} style={{ borderBottom:`1px solid ${C.b}` }}>
+                                  <td style={{ padding:"10px 8px" }}>{m.quantity || "—"}</td>
+                                  <td style={{ padding:"10px 8px" }}>{m.description || "—"}</td>
+                                  <td style={{ padding:"10px 8px" }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeMaterialRow(m.id)}
+                                      style={{
+                                        border:"none",
+                                        background:"transparent",
+                                        color:"#EF4444",
+                                        cursor:"pointer"
+                                      }}
+                                    >
+                                      {Ico.trash}
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="content-card">
+                <div className="section-header">
+                  <span className="section-header-title">{SICO[sec]} {sec}</span>
+                  <button
+                    onClick={()=>addPara(sec)}
+                    style={{
+                      fontSize:11,
+                      color:C.brand,
+                      background:"rgba(185,201,55,0.15)",
+                      border:"none",
+                      cursor:"pointer",
+                      padding:"3px 10px",
+                      borderRadius:5,
+                      fontWeight:700
+                    }}
+                  >
+                    + párrafo
+                  </button>
+                </div>
+
+                <div style={{padding:"10px 0"}}>
+                  {draft.sections[sec].map(para=>(
+                    <PBlock
+                      key={para.id}
+                      para={para}
+                      onUpdate={p=>updPara(sec,p)}
+                      onDelete={()=>delPara(sec,para.id)}
+                      onAI={()=>openAI(sec,para.id,para.text)}
+                      onCamera={()=>triggerCamera(sec,para.id)}
+                      onGallery={()=>triggerGallery(sec,para.id)}
+                      onDelImg={iid=>delImg(sec,para.id,iid)}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
+            </React.Fragment>
           ))}
 
           <button
@@ -1300,7 +1411,91 @@ function EditorScreen({draft,setDraft,clients,loadingClients,onBack,onSave,onPre
           </div>
         </div>
       )}
+
+      {showMaterialsModal && (
+        <div className="ai-panel-overlay" onClick={(e) => e.target === e.currentTarget && setShowMaterialsModal(false)}>
+          <div className="ai-panel" style={{ maxWidth: 720 }}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+              <div style={{fontSize:14,fontWeight:700,color:C.carbon}}>
+                Agregar material
+              </div>
+              <button
+                onClick={() => setShowMaterialsModal(false)}
+                style={{color:C.t3,background:"none",border:"none",cursor:"pointer"}}
+              >
+                {Ico.close}
+              </button>
+            </div>
+
+            <div style={{display:"grid",gridTemplateColumns:"1fr 2fr",gap:10}}>
+              <div>
+                <div style={{fontSize:11,fontWeight:700,color:C.t2,marginBottom:6}}>
+                  Cantidad Usada
+                </div>
+                <input
+                  value={materialForm.quantity}
+                  onChange={(e)=>setMaterialForm(f=>({...f,quantity:e.target.value}))}
+                  placeholder="Ej: 15"
+                  style={{
+                    width:"100%",
+                    background:C.bg,
+                    border:`1.5px solid ${C.b2}`,
+                    borderRadius:10,
+                    padding:"11px 14px",
+                    fontSize:13,
+                    color:C.t1,
+                    outline:"none"
+                  }}
+                />
+              </div>
+
+              <div>
+                <div style={{fontSize:11,fontWeight:700,color:C.t2,marginBottom:6}}>
+                  Descripción del Material
+                </div>
+                <input
+                  value={materialForm.description}
+                  onChange={(e)=>setMaterialForm(f=>({...f,description:e.target.value}))}
+                  placeholder="Ej: Kit de exotérmica"
+                  style={{
+                    width:"100%",
+                    background:C.bg,
+                    border:`1.5px solid ${C.b2}`,
+                    borderRadius:10,
+                    padding:"11px 14px",
+                    fontSize:13,
+                    color:C.t1,
+                    outline:"none"
+                  }}
+                />
+              </div>
+            </div>
+
+            <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:16}}>
+              <button
+                className="btn-secondary"
+                onClick={() => {
+                  setMaterialForm({ description:"", quantity:""});
+                  setShowMaterialsModal(false);
+                }}
+              >
+                Cancelar
+              </button>
+
+              <button
+                className="btn-primary"
+                onClick={addMaterialRow}
+              >
+                {Ico.plus} Agregar a la tabla
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+
+    
+
   );
 }
 
@@ -1422,6 +1617,7 @@ function PBlock({para,onUpdate,onDelete,onAI,onCamera,onGallery,onDelImg}){
 			🖼 Galería
 		  </button>
 
+      {/*
 		  <button
 			onClick={onAI}
 			type="button"
@@ -1440,7 +1636,7 @@ function PBlock({para,onUpdate,onDelete,onAI,onCamera,onGallery,onDelImg}){
 			}}
 		  >
 			{Ico.ai} Mejorar IA
-		  </button>
+		  </button> */}
 
 		  <button
 			onClick={onDelete}
@@ -1617,10 +1813,12 @@ function PreviewScreen({report,onBack,onMarkSent,onMarkPdfReady,onEditAgain,user
 
     y+=33;
 
+    
+
     const sn = {
       "Requerimientos del Cliente": 1,
       "Detalle del Trabajo": 2,
-      "Observaciones": 3
+      "Observaciones": 4
     };
 
     const sectionOrder = [
@@ -1630,9 +1828,88 @@ function PreviewScreen({report,onBack,onMarkSent,onMarkPdfReady,onEditAgain,user
     ];
     let pdfFigCounter = 1;
 
-    for (const sec of sectionOrder) {
-      const paras = report.sections?.[sec] || [];
-      if (!paras.some(p => p.text?.trim() || p.images?.length > 0)) continue;
+      for (const sec of sectionOrder) {
+        const paras = report.sections?.[sec] || [];
+        const hasContent = paras.some(p => p.text?.trim() || p.images?.length > 0);
+
+        if (sec === "Observaciones" && report.materials?.length > 0) {
+          if (y > 235) {
+            doc.addPage();
+            y = 20;
+          }
+
+          doc.setFillColor(185, 201, 55);
+          doc.rect(M, y, 3, 8, "F");
+          doc.setFillColor(244, 245, 247);
+          doc.rect(M + 3, y, W - 2 * M - 3, 8, "F");
+
+          doc.setTextColor(61, 67, 77);
+          doc.setFontSize(9);
+          doc.setFont("helvetica", "bold");
+          doc.text("3. MATERIALES", M + 7, y + 5.5);
+
+          y += 12;
+
+          const colCant = M;
+          const colDesc = M + 35;
+
+          doc.setFillColor(248, 249, 250);
+          doc.rect(M, y - 4, W - 2 * M, 8, "F");
+
+          doc.setTextColor(61, 67, 77);
+          doc.setFontSize(8);
+          doc.setFont("helvetica", "bold");
+          doc.text("Cantidad Usada", colCant + 17, y + 1, { align: "center" });
+          doc.text("Descripción del Material", colDesc + 65, y + 1, { align: "center" });
+
+          y += 6;
+
+          doc.setDrawColor(220, 222, 226);
+          doc.line(M, y - 2, W - M, y - 2);
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8.5);
+
+          for (const m of report.materials) {
+            const qtyLines = doc.splitTextToSize(String(m.quantity || "—"), 28);
+            const descLines = doc.splitTextToSize(String(m.description || "—"), 135);
+            const rowLines = Math.max(descLines.length, qtyLines.length);
+            const rowHeight = rowLines * 5 + 3;
+
+            if (y + rowHeight > 278) {
+              doc.addPage();
+              y = 20;
+
+              doc.setFillColor(248, 249, 250);
+              doc.rect(M, y - 4, W - 2 * M, 8, "F");
+
+              doc.setTextColor(61, 67, 77);
+              doc.setFontSize(8);
+              doc.setFont("helvetica", "bold");
+              doc.text("Cantidad Usada", colCant + 17, y + 1, { align: "center" });
+              doc.text("Descripción del Material", colDesc + 65, y + 1, { align: "center" });
+
+              y += 6;
+
+              doc.setDrawColor(220, 222, 226);
+              doc.line(M, y - 2, W - M, y - 2);
+
+              doc.setFont("helvetica", "normal");
+              doc.setFontSize(8.5);
+            }
+
+            doc.text(qtyLines, colCant + 17, y + 2, { align: "center" });
+            doc.text(descLines, colDesc + 65, y + 2, { align: "center" });
+
+            y += rowHeight;
+            doc.setDrawColor(230, 232, 236);
+            doc.line(M, y - 1, W - M, y - 1);
+          }
+
+          y += 6;
+        }
+
+        if (!hasContent) continue;
 
       if (y > 255) {
         doc.addPage();
@@ -1985,99 +2262,187 @@ function PreviewScreen({report,onBack,onMarkSent,onMarkPdfReady,onEditAgain,user
           {["Requerimientos del Cliente","Detalle del Trabajo","Observaciones"].map((sec, si) => {
             const paras = report.sections?.[sec] || [];
             const has = paras.some(p=>p.text?.trim()||p.images?.length>0);
-            if(!has) return null;
-            let figCounter = 1;
+
             return (
-              <div key={sec} style={{padding:"12px 18px",borderBottom:`1px solid ${C.b}`}}>
-                <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:8}}>
-                  <div style={{width:3,height:16,background:C.brand,borderRadius:1,flexShrink:0}}/>
-                  <div style={{fontSize:10,fontWeight:700,color:C.carbon,textTransform:"uppercase",letterSpacing:".07em"}}>
-                    {si+1}. {sec}
-                  </div>
-                </div>
-                
+              <React.Fragment key={sec}>
+                {sec === "Observaciones" && report.materials?.length > 0 && (
+                  <div style={{padding:"12px 18px",borderBottom:`1px solid ${C.b}`}}>
+                    <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:10}}>
+                      <div style={{width:3,height:16,background:C.brand,borderRadius:1,flexShrink:0}}/>
+                      <div style={{fontSize:10,fontWeight:700,color:C.carbon,textTransform:"uppercase",letterSpacing:".07em"}}>
+                        3. MATERIALES
+                      </div>
+                    </div>
 
-                {paras.map((p,pi)=>(
-                  <div key={p.id||pi} style={{marginBottom:8,paddingLeft:10}}>
-                    {p.text && <div style={{fontSize:12,color:C.t1,lineHeight:1.7}}>{p.text}</div>}
-
-                    {p.images?.length > 0 && (
-                      <div
+                    <div
+                      style={{
+                        border:`1px solid ${C.b2}`,
+                        borderRadius:8,
+                        overflow:"hidden",
+                        background:"white"
+                      }}
+                    >
+                      <table
                         style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: 10,
-                          marginTop: 8,
-                          justifyContent: "center"
+                          width:"100%",
+                          borderCollapse:"collapse",
+                          fontSize:12
                         }}
                       >
-                        {p.images.map((img) => {
-                          const figNum = figCounter++;
-                          return (
-                            <div
-                              key={img.id}
+                        <thead>
+                          <tr style={{background:C.bg}}>
+                            <th
                               style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                gap: 5,
-                                background: C.bg,
-                                borderRadius: 7,
-                                padding: "10px",
-                                border: `1px solid ${C.b}`
+                                padding:"10px 12px",
+                                textAlign:"center",
+                                fontSize:10,
+                                fontWeight:700,
+                                color:C.t2,
+                                textTransform:"uppercase",
+                                letterSpacing:".05em",
+                                borderBottom:`1px solid ${C.b2}`,
+                                width:"22%"
                               }}
                             >
-                              <div style={{ position: "relative" }}>
-                                <img
-                                  src={img.src}
-                                  alt=""
-                                  style={{
-                                    width: 140,
-                                    height: 100,
-                                    objectFit: "cover",
-                                    borderRadius: 5,
-                                    border: `1px solid ${C.b2}`,
-                                    display: "block"
-                                  }}
-                                />
-                                <div
-                                  style={{
-                                    position: "absolute",
-                                    top: 4,
-                                    left: 4,
-                                    background: "rgba(61,67,77,0.82)",
-                                    borderRadius: 3,
-                                    padding: "2px 6px",
-                                    fontSize: 9,
-                                    color: "white",
-                                    fontWeight: 700
-                                  }}
-                                >
-                                  Fig. {figNum}
-                                </div>
-                              </div>
+                              Cantidad usada
+                            </th>
 
-                              {img.caption && (
+                            <th
+                              style={{
+                                padding:"10px 12px",
+                                textAlign:"center",
+                                fontSize:10,
+                                fontWeight:700,
+                                color:C.t2,
+                                textTransform:"uppercase",
+                                letterSpacing:".05em",
+                                borderBottom:`1px solid ${C.b2}`
+                              }}
+                            >
+                              Descripción del material
+                            </th>
+                          </tr>
+                        </thead>
+
+                        <tbody>
+                          {report.materials.map((m, idx) => (
+                            <tr
+                              key={m.id}
+                              style={{
+                                background: idx % 2 === 0 ? "white" : "rgba(244,245,247,0.55)"
+                              }}
+                            >
+                              <td
+                                style={{
+                                  padding:"10px 12px",
+                                  borderBottom:`1px solid ${C.b}`,
+                                  color:C.t1,
+                                  lineHeight:1.5,
+                                  textAlign:"center",
+                                  verticalAlign:"middle"
+                                }}
+                              >
+                                {m.quantity || "—"}
+                              </td>
+
+                              <td
+                                style={{
+                                  padding:"10px 12px",
+                                  borderBottom:`1px solid ${C.b}`,
+                                  color:C.t1,
+                                  lineHeight:1.5,
+                                  fontWeight:500,
+                                  textAlign:"center",
+                                  verticalAlign:"middle"
+                                }}
+                              >
+                                {m.description || "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {has && (
+                  <div style={{padding:"12px 18px",borderBottom:`1px solid ${C.b}`}}>
+                    <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:8}}>
+                      <div style={{width:3,height:16,background:C.brand,borderRadius:1,flexShrink:0}}/>
+                      <div style={{fontSize:10,fontWeight:700,color:C.carbon,textTransform:"uppercase",letterSpacing:".07em"}}>
+                        {sec === "Observaciones" ? 4 : si+1}. {sec}
+                      </div>
+                    </div>
+
+                    {paras.map((p,pi)=>(
+                      <div key={p.id||pi} style={{marginBottom:8,paddingLeft:10}}>
+                        {p.text && <div style={{fontSize:12,color:C.t1,lineHeight:1.7}}>{p.text}</div>}
+
+                        {p.images?.length > 0 && (
+                          <div
+                            style={{
+                              display: "flex",
+                              flexWrap: "wrap",
+                              gap: 10,
+                              marginTop: 8,
+                              justifyContent: "center"
+                            }}
+                          >
+                            {p.images.map((img) => {
+                              const figNum = 1;
+                              return (
                                 <div
+                                  key={img.id}
                                   style={{
-                                    fontSize: 10,
-                                    color: C.t2,
-                                    fontStyle: "italic",
-                                    textAlign: "center",
-                                    maxWidth: 140
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    alignItems: "center",
+                                    gap: 5,
+                                    background: C.bg,
+                                    borderRadius: 7,
+                                    padding: "10px",
+                                    border: `1px solid ${C.b}`
                                   }}
                                 >
-                                  Fig. {figNum}. {img.caption}
+                                  <div style={{ position: "relative" }}>
+                                    <img
+                                      src={img.src}
+                                      alt=""
+                                      style={{
+                                        width: 140,
+                                        height: 100,
+                                        objectFit: "cover",
+                                        borderRadius: 5,
+                                        border: `1px solid ${C.b2}`,
+                                        display: "block"
+                                      }}
+                                    />
+                                  </div>
+
+                                  {img.caption && (
+                                    <div
+                                      style={{
+                                        fontSize: 10,
+                                        color: C.t2,
+                                        fontStyle: "italic",
+                                        textAlign: "center",
+                                        maxWidth: 140
+                                      }}
+                                    >
+                                      {img.caption}
+                                    </div>
+                                  )}
                                 </div>
-                              )}
-                            </div>
-                          );
-                        })}
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    )}
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </React.Fragment>
             );
           })}
 
@@ -2540,20 +2905,21 @@ function ProfScreen({user,reports,onLogout,isOnline,pendingSync}){
 // ═══════════════════════════════════════════════════════════════════
 // APP ROOT
 // ═══════════════════════════════════════════════════════════════════
-const emptyDraft=()=>({
-  id:uid(),
-  client_id:null,
-  client:"",
-  ruc:"",
-  address:"",
-  type:"",
+const emptyDraft = () => ({
+  id: uid(),
+  client_id: null,
+  client: "",
+  ruc: "",
+  address: "",
+  type: "",
   quotenumber: "",
-  tech:"",
-  receiver:"",
-  date:nowStr(),
-  status:"draft",
-  ref:`IT-${new Date().getFullYear()}-0000`,
-  sections:SECS.reduce((a,s)=>({...a,[s]:[{id:uid(),text:"",images:[]}]}),{})
+  tech: "",
+  receiver: "",
+  date: nowStr(),
+  status: "draft",
+  ref: `IT-${new Date().getFullYear()}-0000`,
+  materials: [],
+  sections: SECS.reduce((a, s) => ({ ...a, [s]: [{ id: uid(), text: "", images: [] }] }), {})
 });
 
 function SplashScreen({ stage }) {
